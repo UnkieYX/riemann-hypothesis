@@ -172,9 +172,9 @@ end Doubling
 /-!
 ## The quartic forms of doubling over ℂ_p
 
-If `c` is integral and `c ^ 4 - 64` is a unit, the two forms are not both of norm less than `1` at
-a pair of norm `1`: combinations of `w₀² - w₁²` and the second form with integral coefficients are
-`(c ^ 4 - 64) w₀ ^ 5` and `(c ^ 4 - 64) w₁ ^ 5`.
+If `c` is integral and `c ^ 4 - 64` is a unit, the two forms have no common projective zero over
+the residue field: the first vanishes only at `(1 : 1)` and `(1 : -1)`, where the second has
+values `c² + 8` and `c² - 8`. Thus at least one form has norm `1` on every pair of norm `1`.
 -/
 
 section DoublingForms
@@ -198,29 +198,39 @@ end Forms
 
 variable {p : ℕ} [Fact p.Prime]
 
+/-- If `c⁴ ≠ 64`, the only common zero of the doubling forms over a field is the origin. -/
+private lemma eq_zero_of_doubling_relations {F : Type*} [Field F] {c u v : F}
+    (hd : c ^ 4 - 64 ≠ 0) (h₀ : u ^ 2 - v ^ 2 = 0)
+    (h₁ : u * v * (4 * u ^ 2 + c ^ 2 * u * v + 4 * v ^ 2) = 0) :
+    u = 0 ∧ v = 0 := by
+  have h_factors : (c ^ 2 - 8) * (c ^ 2 + 8) ≠ 0 := by
+    rwa [show (c ^ 2 - 8) * (c ^ 2 + 8) = c ^ 4 - 64 by ring]
+  obtain ⟨h_minus, h_plus⟩ := mul_ne_zero_iff.mp h_factors
+  rcases sq_eq_sq_iff_eq_or_eq_neg.mp (sub_eq_zero.mp h₀) with huv | huv
+  · subst u
+    have h : v ^ 4 * (c ^ 2 + 8) = 0 := by linear_combination h₁
+    simpa [mul_eq_zero, h_plus] using h
+  · rw [huv] at h₁ ⊢
+    have h : v ^ 4 * (c ^ 2 - 8) = 0 := by linear_combination h₁
+    simpa [mul_eq_zero, h_minus] using h
+
 /-- If `c`, `u`, `v ∈ ℂ_p` are integral, `c ^ 4 - 64` is a unit, and `u² - v²` and the second form
-of `doublingForms c` at `(u, v)` have norm less than `1`, so has `u`: a combination of the two with
-integral coefficients is `(c ^ 4 - 64) u ^ 5`. -/
+of `doublingForms c` at `(u, v)` have norm less than `1`, so has `u`. -/
 lemma norm_lt_one_of_doublingForms_lt_one {c : ℂ_[p]} (hc : ‖c‖ ≤ 1) (h_disc : ‖c ^ 4 - 64‖ = 1)
     {u v : ℂ_[p]} (hu : ‖u‖ ≤ 1) (hv : ‖v‖ ≤ 1) (h₀ : ‖u ^ 2 - v ^ 2‖ < 1)
     (h₁ : ‖u * v * (4 * u ^ 2 + c ^ 2 * u * v + 4 * v ^ 2)‖ < 1) : ‖u‖ < 1 := by
-  let c' : valRingCp p := ⟨c, hc⟩
-  let u' : valRingCp p := ⟨u, hu⟩
-  let v' : valRingCp p := ⟨v, hv⟩
-  let x := c' ^ 2 * u' - 8 * v'
-  let y := (x * (c' ^ 2 * u' + 4 * v') - 64 * u' ^ 2) * u'
-  have h_eq : (c' ^ 4 - 64) * u' ^ 5 =
-      x * (u' * v' * (4 * u' ^ 2 + c' ^ 2 * u' * v' + 4 * v' ^ 2)) + y * (u' ^ 2 - v' ^ 2) := by
-    dsimp only [x, y]
-    ring
-  have h_lt : ‖(c ^ 4 - 64) * u ^ 5‖ < 1 := by
-    change ‖(((c' ^ 4 - 64) * u' ^ 5 : valRingCp p) : ℂ_[p])‖ < 1
-    rw [h_eq]
-    refine (IsUltrametricDist.norm_add_le_max _ _).trans_lt (max_lt ?_ ?_)
-    · exact (norm_mul _ _).trans_lt ((mul_le_of_le_one_left (norm_nonneg _) x.property).trans_lt h₁)
-    · exact (norm_mul _ _).trans_lt ((mul_le_of_le_one_left (norm_nonneg _) y.property).trans_lt h₀)
-  rw [norm_mul, h_disc, one_mul, norm_pow] at h_lt
-  exact (pow_lt_one_iff_of_nonneg (norm_nonneg u) (by norm_num)).1 h_lt
+  let a : valRingCp p := ⟨c, hc⟩
+  let x : valRingCp p := ⟨u, hu⟩
+  let y : valRingCp p := ⟨v, hv⟩
+  let r := IsLocalRing.residue (valRingCp p)
+  have h_res (z : valRingCp p) : r z = 0 ↔ ‖(z : ℂ_[p])‖ < 1 := by
+    simp [r, IsLocalRing.residue_eq_zero_iff, IsLocalRing.mem_maximalIdeal, mem_nonunits_iff,
+      isUnit_iff_dvd_one, valRingCp.dvd_iff_norm_le]
+  have hd' : r (a ^ 4 - 64) ≠ 0 := mt (h_res _).1 (not_lt.mpr h_disc.ge)
+  have h₀' := (h_res (x ^ 2 - y ^ 2)).2 h₀
+  have h₁' := (h_res (x * y * (4 * x ^ 2 + a ^ 2 * x * y + 4 * y ^ 2))).2 h₁
+  simp only [map_sub, map_pow, map_mul, map_add, map_ofNat] at hd' h₀' h₁'
+  exact (h_res x).1 (eq_zero_of_doubling_relations hd' h₀' h₁').1
 
 /-- If `c ∈ ℂ_p` is integral and `c ^ 4 - 64` is a unit, the quartic forms `doublingForms c` take
 pairs of maximum norm `1` to pairs of maximum norm `1`. -/
